@@ -72,6 +72,13 @@ void timestamp_counter_new(timestamp_counter_t * self);
 void timestamp_counter_delete(timestamp_counter_t * self);
 
 /**
+@brief Reset the timestamp_counter instance
+@param self     Pointer to the counter handler
+@return N/A
+*/
+void timestamp_counter_reset_pps(timestamp_counter_t * self);
+
+/**
 @brief Update the counter wrapping status based on given current counter
 @param self     Pointer to the counter handler
 @param pps      Current value of the pps counter to be used for the update

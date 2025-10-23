@@ -297,6 +297,12 @@ void timestamp_counter_delete(timestamp_counter_t * self) {
     memset(self, 0, sizeof(*self));
 }
 
+void timestamp_counter_reset_pps(timestamp_counter_t * self) {
+    self->pps.counter_us_27bits_ref = 0;
+    self->pps.counter_us_27bits_wrap = self->inst.counter_us_27bits_wrap;
+}
+
+
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
 void timestamp_counter_update(timestamp_counter_t * self, uint32_t pps, uint32_t inst) {

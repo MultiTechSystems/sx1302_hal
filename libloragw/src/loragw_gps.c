@@ -641,10 +641,13 @@ int lgw_gps_sync(struct tref *ref, uint32_t count_us, uint32_t count_inst, struc
             delta_sec = -(double)(ref->count_us - count_inst) / (TS_CPS * ref->xtal_err);
         }
 
-        if ((delta_sec < 0 || delta_sec > NO_PPS_RESET_THRES) && (count_inst < last_pps_reset || (count_inst - last_pps_reset) > 5 * TS_CPS)) {
-            sx1302_gps_enable(false);
-            sx1302_gps_enable(true);
-            last_pps_reset = count_inst;
+        if ((delta_sec < 0 || delta_sec > NO_PPS_RESET_THRES)) {
+            // Perform reset only once per 5 seconds, stay invalid and return error
+            if (count_inst < last_pps_reset || (count_inst - last_pps_reset) > 5 * TS_CPS) {
+                sx1302_gps_enable(false);
+                sx1302_gps_enable(true);
+                last_pps_reset = count_inst;
+            }
             // invalidate system reference time
             ref->systime = 0;
             ref->count_us = count_us;

@@ -1158,6 +1158,7 @@ int sx1302_gps_enable(bool enable) {
         err |= lgw_reg_w(SX1302_REG_TIMESTAMP_GPS_CTRL_GPS_EN, 1);
         err |= lgw_reg_w(SX1302_REG_TIMESTAMP_GPS_CTRL_GPS_POL, 1); /* invert polarity for PPS */
     } else {
+        timestamp_counter_reset_pps(&counter_us);
         err |= lgw_reg_w(SX1302_REG_TIMESTAMP_GPS_CTRL_GPS_EN, 0);
     }
 
