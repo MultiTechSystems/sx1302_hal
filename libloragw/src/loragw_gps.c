@@ -607,8 +607,8 @@ int lgw_gps_sync(struct tref *ref, uint32_t count_us, uint32_t count_inst, struc
     double slope; /* time slope between new reference and old reference (for sanity check) */
 
     bool aber_n0; /* is the update value for synchronization aberrant or not ? */
-    static bool aber_min1 = false; /* keep track of whether value at sync N-1 was aberrant or not  */
-    static bool aber_min2 = false; /* keep track of whether value at sync N-2 was aberrant or not  */
+    static bool aber_min1 = true;  /* start true - first aberrant triggers reset (ref starts at 0) */
+    static bool aber_min2 = true;  /* start true - first aberrant triggers reset (ref starts at 0) */
     static uint32_t last_count_us = 0;
     static uint32_t last_pps_reset = 0;
 
