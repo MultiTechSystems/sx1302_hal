@@ -600,6 +600,27 @@ int lgw_gps_get(struct timespec *utc, struct timespec *gps_time, struct coord_s 
 
 /* ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~~ */
 
+/* The whole second a PPS edge marks, from a navigation-epoch time read near it.
+ *
+ * The receiver's time solution (UBX NAV-TIMEGPS iTOW + fTOW, and the NMEA
+ * time with its fraction) is stamped on the receiver's OWN clock, which runs
+ * off the PPS by the receiver's clock bias: that bias ramps at the receiver
+ * oscillator's error and is reset in 1 ms steps. Paired as-is with the count
+ * latched AT the PPS, the reference carries that 0..1 ms sawtooth into every
+ * GPS-timed transmit (beacons, Class B pings) -- measured on a gateway as a
+ * -10.9 ppm ramp with a +1 ms reset about every 92 s, while the beacon
+ * advertises Prec 0 (TS001-1.0.4 L2158-2161: TAccuracy <= 10^(-6+Prec) s).
+ * By definition the PPS marks a whole second, so the pair is (latched count,
+ * that second). Rounding to the nearest second recovers it while the epoch
+ * is within 0.5 s of the edge, which a u-blox holds to about 1 ms. */
+static struct timespec pps_whole_second(struct timespec t) {
+    if (t.tv_nsec >= 500000000L) {   /* lgw_gps_get gives 0 <= tv_nsec < 1e9 */
+        t.tv_sec += 1;
+    }
+    t.tv_nsec = 0;
+    return t;
+}
+
 int lgw_gps_sync(struct tref *ref, uint32_t count_us, uint32_t count_inst, struct timespec utc, struct timespec gps_time) {
 
     double cnt_diff; /* internal concentrator time difference (in seconds) */
@@ -613,6 +634,11 @@ int lgw_gps_sync(struct tref *ref, uint32_t count_us, uint32_t count_inst, struc
     static uint32_t last_pps_reset = 0;
 
     CHECK_NULL(ref);
+
+    /* count_us was latched at the PPS: pair it with the second the PPS marks,
+     * not with the receiver's epoch time (see pps_whole_second). */
+    utc = pps_whole_second(utc);
+    gps_time = pps_whole_second(gps_time);
 
     /* calculate the slope */
 
