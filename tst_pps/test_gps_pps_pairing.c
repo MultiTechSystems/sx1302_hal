@@ -17,7 +17,17 @@
  *      tst_pps/test_gps_pps_pairing.c libloragw/src/loragw_gps.c -lm -o tst_pps/t
  *
  * Against the unpatched loragw_gps.c it reports max_error_us=499.0 and FAIL:
- * the sawtooth, carried into the transmit instant. */
+ * the sawtooth, carried into the transmit instant.
+ *
+ * WHAT THE REAL RECEIVER DOES (an MTCDT + MTAC-003 gateway, traced
+ * 2026-09-29): the utc handed to the sync is NMEA time and already a whole
+ * second; only gps_time (UBX NAV-TIMEGPS) carries the bias -- -354 us,
+ * ramping ~+9.9 us/s in the trace. So the slope check (cnt_diff/utc_diff)
+ * is clean and the unpatched sync takes its normal path; the bias lives in
+ * ref.gps and reaches every GPS-timed transmit. This replay biases utc as
+ * well, which is harsher than that receiver and makes the unpatched code
+ * take the three-aberrant reset every PPS -- a property of the replay, not
+ * a finding about the gateway. */
 #include <math.h>
 #include <stdio.h>
 #include <stdlib.h>
