@@ -47,6 +47,7 @@ License: Revised BSD License, see LICENSE.TXT file include in the project
 #include "loragw_stts751.h"
 #include "loragw_ad5338r.h"
 #include "loragw_debug.h"
+#include "loragw_dedup.h"
 
 /* -------------------------------------------------------------------------- */
 /* --- DEBUG CONSTANTS ------------------------------------------------------ */
@@ -127,6 +128,10 @@ user that need to be propagated in the drivers.
 Parameters validity and coherency is verified by the _setconf functions and
 the _start and _send functions assume they are valid.
 */
+/* Packets returned by earlier lgw_receive calls, for de-duplication across
+   batches (see loragw_dedup.h). Reset at each lgw_start. */
+static lgw_dedup_history_t dedup_history;
+
 static lgw_context_t lgw_context = {
     .is_started = false,
     .board_cfg.com_type = LGW_COM_SPI,
@@ -1411,6 +1416,10 @@ int lgw_start(void) {
         DEBUG_MSG("Note: LoRa concentrator already started, restarting it now\n");
     }
 
+    /* A restarted concentrator's counter starts again: nothing it returned
+       before is a copy of what it will return now. */
+    lgw_dedup_reset(&dedup_history);
+
     err = lgw_connect(CONTEXT_COM_TYPE, CONTEXT_COM_PATH);
     if (err == LGW_REG_ERROR) {
         DEBUG_MSG("ERROR: FAIL TO CONNECT BOARD\n");
@@ -1884,6 +1893,21 @@ int lgw_receive(uint8_t max_pkt, struct lgw_pkt_rx_s *pkt_data) {
         }
 
         DEBUG_PRINTF("INFO: nb pkt found:%u (after de-duplicating)\n", nb_pkt_found);
+    }
+
+    /* Remove the copies an EARLIER call already returned. A double
+       demodulation can land its second copy in the next batch, which
+       merge_packets() never sees: the forwarder then sent one uplink as two
+       PUSH_DATA datagrams with the same FCnt (bench SX1303, ~1 uplink in 150,
+       2026-10-04). Not gated on the fine timestamp: a same-payload packet on
+       the same chain and rate within 24 us is one transmission either way. */
+    if (nb_pkt_found > 0) {
+        uint32_t dropped_before = dedup_history.dropped;
+        nb_pkt_found = lgw_dedup_across_batches(&dedup_history, pkt_data, nb_pkt_found);
+        if (dedup_history.dropped != dropped_before) {
+            printf("INFO: dropped %u copy(ies) of a packet an earlier lgw_receive returned (%u in total)\n",
+                   (unsigned)(dedup_history.dropped - dropped_before), (unsigned)dedup_history.dropped);
+        }
     }
 
     _meas_time_stop(1, tm, __FUNCTION__);
