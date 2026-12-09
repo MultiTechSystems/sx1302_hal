@@ -2084,7 +2084,7 @@ int sx1302_parse(lgw_context_t * context, struct lgw_pkt_rx_s * p) {
         p->freq_offset += if_freq_error;
 
         /* Get timestamp correction to be applied to count_us */
-        timestamp_correction = timestamp_counter_correction(context, p->bandwidth, p->datarate, p->coderate, pkt.crc_en, pkt.rxbytenb_modem, RX_DFT_PEAK_MODE_AUTO);
+        timestamp_correction = timestamp_counter_correction(context, p->bandwidth, p->datarate, p->coderate, pkt.crc_en, pkt.rxbytenb_modem, RX_DFT_PEAK_MODE_AUTO, (ifmod == IF_LORA_STD));
 
         /* Compute fine timestamp for packets coming from the modem optimized for fine timestamping, if CRC is OK */
         p->ftime_received = false;
@@ -2102,6 +2102,9 @@ int sx1302_parse(lgw_context_t * context, struct lgw_pkt_rx_s * p) {
     } else if (ifmod == IF_FSK_STD) {
         DEBUG_PRINTF("Note: FSK packet (modem %u chan %u)\n", pkt.modem_id, p->if_chain);
         p->modulation = MOD_FSK;
+        /* No fine timestamp for FSK: clear what a previous LoRa packet may have left */
+        p->ftime_received = false;
+        p->ftime = 0;
 
         /* Get CRC status */
         if (pkt.crc_en) {
